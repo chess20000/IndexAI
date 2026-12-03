@@ -1,0 +1,249 @@
+{
+  "schema": "native-challenge-opener-suite-v1",
+  "disc_id": "ULJS00329",
+  "player_main": 5,
+  "player_support": 8,
+  "health_carry": false,
+  "stages": [
+    {
+      "stage": 1,
+      "opponent": 1,
+      "support": 7,
+      "phase": 4,
+      "snapshot": "stage01-enemy01-assist07.ppst",
+      "sha256": "d9781413b99b8e01a68bbbcff7ff92db246685abb3af51a6138120a9abe756dd"
+    },
+    {
+      "stage": 2,
+      "opponent": 10,
+      "support": 7,
+      "phase": 4,
+      "snapshot": "stage02-enemy10-assist07.ppst",
+      "sha256": "b62e3941e54605c9485ab806fdcde9027707c719add22047d5d62d3ff6bf445a"
+    },
+    {
+      "stage": 3,
+      "opponent": 4,
+      "support": 1,
+      "phase": 4,
+      "snapshot": "stage03-enemy04-assist01.ppst",
+      "sha256": "dc091a7c5a69a33c7ef6d56eb12e688151f6d776e2954b85f29e85c082f59c0c"
+    },
+    {
+      "stage": 4,
+      "opponent": 7,
+      "support": 3,
+      "phase": 4,
+      "snapshot": "stage04-enemy07-assist03.ppst",
+      "sha256": "509fc85c68c6ab914859c4bea05e1b5104a114ffb0fb0c8c268019e1d03486d6"
+    },
+    {
+      "stage": 5,
+      "opponent": 3,
+      "support": 11,
+      "phase": 4,
+      "snapshot": "stage05-enemy03-assist11.ppst",
+      "sha256": "087ac0741124a44cd4c4636e143ac99f13e461a0647da9d90c90e3d41c7a2f78"
+    },
+    {
+      "stage": 6,
+      "opponent": 9,
+      "support": 11,
+      "phase": 4,
+      "snapshot": "stage06-enemy09-assist11.ppst",
+      "sha256": "45383412660b05c948e4e4b991a7b30297aea4286aa82645fd59ef230ae4b6da"
+    },
+    {
+      "stage": 7,
+      "opponent": 8,
+      "support": 2,
+      "phase": 4,
+      "snapshot": "stage07-enemy08-assist02.ppst",
+      "sha256": "d0d0eb6386927d4cb1663ba9db8a65d96b3bf6b9fd6d602ec8795e8c243a62b9"
+    },
+    {
+      "stage": 8,
+      "opponent": 1,
+      "support": 13,
+      "phase": 4,
+      "snapshot": "stage08-enemy01-assist13.ppst",
+      "sha256": "cf232e90cfc284165e64d1a3fee7cb7b90127363bbfa5ac9b646d84bbbb81953"
+    },
+    {
+      "stage": 9,
+      "opponent": 3,
+      "support": 14,
+      "phase": 4,
+      "snapshot": "stage09-enemy03-assist14.ppst",
+      "sha256": "0f205d108d7331fc0ff9d472028bae801ae954dab7be8d0abf989d4984ca8055"
+    },
+    {
+      "stage": 10,
+      "opponent": 2,
+      "support": 4,
+      "phase": 4,
+      "snapshot": "stage10-enemy02-assist04.ppst",
+      "sha256": "e0e9632f954f59444801e7fbb856d75dc3884664e3abdc566dd6c9f7ebae91c2"
+    },
+    {
+      "stage": 11,
+      "opponent": 11,
+      "support": 10,
+      "phase": 4,
+      "snapshot": "stage11-enemy11-assist10.ppst",
+      "sha256": "b967f44bf28d53c81352825b2da06d17ddfec807cc9c1567d0e6fada92598468"
+    },
+    {
+      "stage": 12,
+      "opponent": 12,
+      "support": 1,
+      "phase": 4,
+      "snapshot": "stage12-enemy12-assist01.ppst",
+      "sha256": "24b7e8c72e487d4450f91fa6c3719e3cd1288563b142bee9510e7b58fc3ff342"
+    },
+    {
+      "stage": 13,
+      "opponent": 10,
+      "support": 12,
+      "phase": 4,
+      "snapshot": "stage13-enemy10-assist12.ppst",
+      "sha256": "d8139c40075119a4fcf98c626747491c258c33086ddcca719a1671da28dd335f"
+    },
+    {
+      "stage": 14,
+      "opponent": 7,
+      "support": 15,
+      "phase": 4,
+      "snapshot": "stage14-enemy07-assist15.ppst",
+      "sha256": "dce1093833a3011747d4de318b6239f88f658e937ad491708bc74a3e244aa7d9"
+    },
+    {
+      "stage": 15,
+      "opponent": 5,
+      "support": 9,
+      "phase": 4,
+      "snapshot": "stage15-enemy05-assist09.ppst",
+      "sha256": "cd1a569e897b5575f022b873d26f01ad4457ca734861983b6712da60e3519e60"
+    },
+    {
+      "stage": 16,
+      "opponent": 6,
+      "support": 5,
+      "phase": 4,
+      "snapshot": "stage16-enemy06-assist05.ppst",
+      "sha256": "c91c96e4ccb6714e1b4648fee469b0d9dbd358b6169b2dfec18b1bafb23349e2"
+    },
+    {
+      "stage": 17,
+      "opponent": 1,
+      "support": 6,
+      "phase": 4,
+      "snapshot": "stage17-enemy01-assist06.ppst",
+      "sha256": "edfdf504a619a4b4a82711f3f56d47e67441489a031ee7bd3cc14a291972db98"
+    },
+    {
+      "stage": 18,
+      "opponent": 1,
+      "support": 9,
+      "phase": 4,
+      "snapshot": "stage18-enemy01-assist09.ppst",
+      "sha256": "9a917dcf7865021455c61be8b28e6dd3ae47e409549d37ea271042f9dde8b39b"
+    },
+    {
+      "stage": 19,
+      "opponent": 13,
+      "support": 16,
+      "phase": 4,
+      "snapshot": "stage19-enemy13-assist16.ppst",
+      "sha256": "081e2d3dffb680a49638386096df444786a8b429c7aaefcf74d0476d1ce932a2"
+    },
+    {
+      "stage": 20,
+      "opponent": 14,
+      "support": 2,
+      "phase": 4,
+      "snapshot": "stage20-enemy14-assist02.ppst",
+      "sha256": "c977c08779aa3a67d6d65ae08407fdcfef54c97eb18c4d6b903ae5496d2f57b3"
+    },
+    {
+      "stage": 21,
+      "opponent": 1,
+      "support": 7,
+      "phase": 4,
+      "snapshot": "stage21-enemy01-assist07.ppst",
+      "sha256": "26f3df44522a05862f9e6ee09ee1cc28b67063d46b315236b72eb35579c96017"
+    },
+    {
+      "stage": 22,
+      "opponent": 2,
+      "support": 9,
+      "phase": 4,
+      "snapshot": "stage22-enemy02-assist09.ppst",
+      "sha256": "0990f180773528d6261c33fd36bce2b62b7612a58e7abc12000c51c2864ea4e6"
+    },
+    {
+      "stage": 23,
+      "opponent": 5,
+      "support": 10,
+      "phase": 4,
+      "snapshot": "stage23-enemy05-assist10.ppst",
+      "sha256": "368babe3a9f7be7416e3c3c504db60fa7a866c8899ad22c6df9188e34bc8e796"
+    },
+    {
+      "stage": 24,
+      "opponent": 6,
+      "support": 15,
+      "phase": 4,
+      "snapshot": "stage24-enemy06-assist15.ppst",
+      "sha256": "46dadbfb182f60e3c38a60a334d6cfaf933ee4df46cb31b003972f5ca4393d69"
+    },
+    {
+      "stage": 25,
+      "opponent": 7,
+      "support": 5,
+      "phase": 4,
+      "snapshot": "stage25-enemy07-assist05.ppst",
+      "sha256": "8f0995cd08e2778c6ae4a6e5b04c9a181f0959c78e39e9729c6732f696b6729f"
+    },
+    {
+      "stage": 26,
+      "opponent": 8,
+      "support": 9,
+      "phase": 4,
+      "snapshot": "stage26-enemy08-assist09.ppst",
+      "sha256": "8f9450357f20896fde5d8243b6e0cb92bc0fe53c3cf0c684c745501be96b62a2"
+    },
+    {
+      "stage": 27,
+      "opponent": 4,
+      "support": 7,
+      "phase": 4,
+      "snapshot": "stage27-enemy04-assist07.ppst",
+      "sha256": "37d107eadbef9127256a2681161a7eb2dd0792ac2f4497a51a122a703d36c32c"
+    },
+    {
+      "stage": 28,
+      "opponent": 3,
+      "support": 10,
+      "phase": 4,
+      "snapshot": "stage28-enemy03-assist10.ppst",
+      "sha256": "5f7422a77c4f197e33942f1e055e888ff99dba6bbe3c8d1446c7f5954b733dad"
+    },
+    {
+      "stage": 29,
+      "opponent": 11,
+      "support": 14,
+      "phase": 4,
+      "snapshot": "stage29-enemy11-assist14.ppst",
+      "sha256": "9c71ccaec5070299f025bc62388e112fe031e74a59ac533b0bc3d573fddfea33"
+    },
+    {
+      "stage": 30,
+      "opponent": 9,
+      "support": 12,
+      "phase": 4,
+      "snapshot": "stage30-enemy09-assist12.ppst",
+      "sha256": "2256b5f7da7471e7a01d9a10ebbfaf112f48ad75fca8be381726d2efa58df8e8"
+    }
+  ]
+}

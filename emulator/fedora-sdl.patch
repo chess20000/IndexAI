@@ -1,0 +1,376 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1813,3 +1813,9 @@
+ 		DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/mime/packages"
+ 	)
+ endif()
++
++# Dedicated Windows build fix: ensure winmm (timeGetTime) is linked after
++# libaemu_postoffice_client.a so the static archive's symbols resolve.
++if(WIN32 AND NOT MSVC)
++	target_link_libraries(aemu_postoffice_client winmm)
++endif()
+--- a/Common/Net/HTTPServer.cpp
++++ b/Common/Net/HTTPServer.cpp
+@@ -218,7 +218,7 @@
+ 	struct sockaddr_in server_addr;
+ 	memset(&server_addr, 0, sizeof(server_addr));
+ 	server_addr.sin_family = AF_INET;
+-	server_addr.sin_addr.s_addr = htonl(INADDR_ANY);
++	server_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+ 	server_addr.sin_port = htons(port);
+ 
+ 	SetPortReusePolicy(listenerSock_);
+--- a/Core/Config.cpp
++++ b/Core/Config.cpp
+@@ -866,7 +866,7 @@
+ }
+ 
+ std::string DefaultProAdhocServer() {
+-	return "socom.cc";
++	return "cvn-play.top";
+ }
+ 
+ bool DefaultAudioMixWithOthers() {
+@@ -1110,8 +1110,8 @@
+ static const std::vector<std::string_view> emptyList;
+ 
+ static constexpr ConfigSetting networkSettings[] = {
+-	ConfigSetting("EnableWlan", SETTING(g_Config, bEnableWlan), false, CfgFlag::PER_GAME),
+-	ConfigSetting("EnableAdhocServer", SETTING(g_Config, bEnableAdhocServer), false, CfgFlag::PER_GAME),
++	ConfigSetting("EnableWlan", SETTING(g_Config, bEnableWlan), true, CfgFlag::PER_GAME),
++	ConfigSetting("EnableAdhocServer", SETTING(g_Config, bEnableAdhocServer), true, CfgFlag::PER_GAME),
+ 	ConfigSetting("proAdhocServer", SETTING(g_Config, sProAdhocServer), &DefaultProAdhocServer, CfgFlag::PER_GAME),
+ 	ConfigSetting("AdhocServerRelayMode", SETTING(g_Config, iAdhocServerRelayMode), (int)AdhocServerRelayMode::Auto, CfgFlag::PER_GAME),
+ 	ConfigSetting("AdhocUseUdp", SETTING(g_Config, bAdhocUseUdp), false, CfgFlag::PER_GAME),
+@@ -1517,6 +1517,16 @@
+ 	// but these configs shouldn't contain older versions anyhow
+ 	_dbg_assert_(!IsGameSpecific());
+ 
++	// Give each installation a stable random identity for ad hoc and infrastructure play.
++	if (sNickName.empty() || sNickName == "PPSSPP") {
++		std::string id = CreateRandMAC();
++		id.erase(std::remove(id.begin(), id.end(), ':'), id.end());
++		sNickName = "Index_" + id.substr(id.size() - 8);
++	}
++	if (sInfrastructureUsername.empty() || sInfrastructureUsername == "PPSSPP") {
++		sInfrastructureUsername = sNickName;
++	}
++
+ 	PostLoadCleanup();
+ 
+ 	INFO_LOG(Log::Config, "Config loaded: '%s' (%0.1f ms)", iniFilename_.c_str(), (time_now_d() - startTime) * 1000.0);
+--- a/Core/Instance.cpp
++++ b/Core/Instance.cpp
+@@ -52,7 +52,10 @@
+ 	uint8_t total;
+ };
+ 
+-#define ID_SHM_NAME "/PPSSPP_ID"
++// Dedicated build: use our own instance-ID shared memory so this build always
++// acts as the first instance (saves config, keeps audio) even when a regular
++// PPSSPP is running on the same machine.
++#define ID_SHM_NAME "/IndexPSP_ID"
+ 
+ static bool UpdateInstanceCounter(void (*callback)(volatile InstanceInfo *)) {
+ #if PPSSPP_PLATFORM(WINDOWS)
+@@ -133,7 +136,7 @@
+ 	int gran = sysInfo.dwAllocationGranularity ? sysInfo.dwAllocationGranularity : 0x10000;
+ 	BUF_SIZE = (BUF_SIZE + gran - 1) & ~(gran - 1);
+ 
+-	mapLock = CreateMutex(nullptr, FALSE, L"PPSSPP_ID_mutex");
++	mapLock = CreateMutex(nullptr, FALSE, L"IndexPSP_ID_mutex");
+ 
+ 	hIDMapFile = CreateFileMapping(
+ 		INVALID_HANDLE_VALUE,    // use paging file
+--- a/Core/KeyMapDefaults.cpp
++++ b/Core/KeyMapDefaults.cpp
+@@ -18,12 +18,41 @@
+ };
+ 
+ static const DefMappingStruct defaultQwertyKeyboardKeyMap[] = {
+-	{CTRL_SQUARE, NKCODE_A},
++	// To Aru Majutsu no Index dedicated keyboard layout.
++	{CTRL_SQUARE, NKCODE_J},
++	{CTRL_TRIANGLE, NKCODE_I},
++	{CTRL_CIRCLE, NKCODE_L},
++	{CTRL_CROSS, NKCODE_K},
++	{CTRL_LTRIGGER, NKCODE_Q},
++	{CTRL_RTRIGGER, NKCODE_E},
++
++	{CTRL_START, NKCODE_ENTER},
++	{CTRL_SELECT, NKCODE_DEL},
++	{CTRL_UP   , NKCODE_DPAD_UP},
++	{CTRL_DOWN , NKCODE_DPAD_DOWN},
++	{CTRL_LEFT , NKCODE_DPAD_LEFT},
++	{CTRL_RIGHT, NKCODE_DPAD_RIGHT},
++	{VIRTKEY_AXIS_Y_MAX, NKCODE_W},  // Y_MAX is stick up.
++	{VIRTKEY_AXIS_Y_MIN, NKCODE_S},
++	{VIRTKEY_AXIS_X_MIN, NKCODE_A},
++	{VIRTKEY_AXIS_X_MAX, NKCODE_D},
++	{VIRTKEY_RAPID_FIRE, NKCODE_SHIFT_LEFT},
++	{VIRTKEY_FASTFORWARD, NKCODE_TAB},
++	{VIRTKEY_SPEED_TOGGLE, NKCODE_GRAVE},
++	{VIRTKEY_PAUSE       , NKCODE_ESCAPE},
++	// Backspace is SELECT in this build, so rewind has no default key.
++	{VIRTKEY_ANALOG_LIGHTLY, NKCODE_SHIFT_RIGHT},
++	{VIRTKEY_TOGGLE_DEBUGGER, NKCODE_F12},
++	{VIRTKEY_PAUSE_NO_MENU, NKCODE_F8},
++};
++
++static const DefMappingStruct defaultAzertyKeyboardKeyMap[] = {
++	{CTRL_SQUARE, NKCODE_Q},
+ 	{CTRL_TRIANGLE, NKCODE_S},
+ 	{CTRL_CIRCLE, NKCODE_X},
+-	{CTRL_CROSS, NKCODE_Z},
+-	{CTRL_LTRIGGER, NKCODE_Q},
+-	{CTRL_RTRIGGER, NKCODE_W},
++	{CTRL_CROSS, NKCODE_W},
++	{CTRL_LTRIGGER, NKCODE_A},
++	{CTRL_RTRIGGER, NKCODE_Z},
+ 
+ 	{CTRL_START, NKCODE_SPACE},
+ #ifdef _WIN32
+@@ -45,17 +74,15 @@
+ 	{VIRTKEY_PAUSE       , NKCODE_ESCAPE},
+ 	{VIRTKEY_REWIND      , NKCODE_DEL},
+ 	{VIRTKEY_ANALOG_LIGHTLY, NKCODE_SHIFT_RIGHT},
+-	{VIRTKEY_TOGGLE_DEBUGGER, NKCODE_F12},
+-	{VIRTKEY_PAUSE_NO_MENU, NKCODE_F8},
+-};
+-
+-static const DefMappingStruct defaultAzertyKeyboardKeyMap[] = {
+-	{CTRL_SQUARE, NKCODE_Q},
++};
++
++static const DefMappingStruct defaultQwertzKeyboardKeyMap[] = {
++	{CTRL_SQUARE, NKCODE_A},
+ 	{CTRL_TRIANGLE, NKCODE_S},
+ 	{CTRL_CIRCLE, NKCODE_X},
+-	{CTRL_CROSS, NKCODE_W},
+-	{CTRL_LTRIGGER, NKCODE_A},
+-	{CTRL_RTRIGGER, NKCODE_Z},
++	{CTRL_CROSS, NKCODE_Y},
++	{CTRL_LTRIGGER, NKCODE_Q},
++	{CTRL_RTRIGGER, NKCODE_W},
+ 
+ 	{CTRL_START, NKCODE_SPACE},
+ #ifdef _WIN32
+@@ -79,36 +106,6 @@
+ 	{VIRTKEY_ANALOG_LIGHTLY, NKCODE_SHIFT_RIGHT},
+ };
+ 
+-static const DefMappingStruct defaultQwertzKeyboardKeyMap[] = {
+-	{CTRL_SQUARE, NKCODE_A},
+-	{CTRL_TRIANGLE, NKCODE_S},
+-	{CTRL_CIRCLE, NKCODE_X},
+-	{CTRL_CROSS, NKCODE_Y},
+-	{CTRL_LTRIGGER, NKCODE_Q},
+-	{CTRL_RTRIGGER, NKCODE_W},
+-
+-	{CTRL_START, NKCODE_SPACE},
+-#ifdef _WIN32
+-	{CTRL_SELECT, NKCODE_V},
+-#else
+-	{CTRL_SELECT, NKCODE_ENTER},
+-#endif
+-	{CTRL_UP   , NKCODE_DPAD_UP},
+-	{CTRL_DOWN , NKCODE_DPAD_DOWN},
+-	{CTRL_LEFT , NKCODE_DPAD_LEFT},
+-	{CTRL_RIGHT, NKCODE_DPAD_RIGHT},
+-	{VIRTKEY_AXIS_Y_MAX, NKCODE_I},
+-	{VIRTKEY_AXIS_Y_MIN, NKCODE_K},
+-	{VIRTKEY_AXIS_X_MIN, NKCODE_J},
+-	{VIRTKEY_AXIS_X_MAX, NKCODE_L},
+-	{VIRTKEY_RAPID_FIRE, NKCODE_SHIFT_LEFT},
+-	{VIRTKEY_FASTFORWARD, NKCODE_TAB},
+-	{VIRTKEY_SPEED_TOGGLE, NKCODE_GRAVE},
+-	{VIRTKEY_PAUSE       , NKCODE_ESCAPE},
+-	{VIRTKEY_REWIND      , NKCODE_DEL},
+-	{VIRTKEY_ANALOG_LIGHTLY, NKCODE_SHIFT_RIGHT},
+-};
+-
+ static const DefMappingStruct defaultXInputKeyMap[] = {
+ 	{VIRTKEY_AXIS_X_MIN, JOYSTICK_AXIS_X, -1},
+ 	{VIRTKEY_AXIS_X_MAX, JOYSTICK_AXIS_X, +1},
+@@ -388,7 +385,8 @@
+ 	switch (dmap) {
+ 	case DEFAULT_MAPPING_KEYBOARD:
+ 	{
+-		int keyboardLayout = (int)System_GetPropertyInt(SYSPROP_KEYBOARD_LAYOUT);
++		// Dedicated build: the on-screen HUD documents one fixed layout, so always use it.
++		int keyboardLayout = KEYBOARD_LAYOUT_QWERTY;
+ 		switch (keyboardLayout) {
+ 		case KEYBOARD_LAYOUT_QWERTZ:
+ 			SetDefaultKeyMap(DEVICE_ID_KEYBOARD, defaultQwertzKeyboardKeyMap, ARRAY_SIZE(defaultQwertzKeyboardKeyMap), replace);
+--- a/Core/WebServer.cpp
++++ b/Core/WebServer.cpp
+@@ -875,7 +875,7 @@
+ 	http->RegisterHandler("/debugger", &ForwardDebuggerRequest);
+ 	http->RegisterHandler("/upload_file", &HandleUploadPost);
+ 
+-	if (!http->Listen(g_Config.iRemoteISOPort, "debugger-webserver")) {
++	if (!http->Listen(g_Config.iRemoteISOPort, "debugger-webserver", net::DNSType::IPV4)) {
+ 		if (serverRequireExactPort) {
+ 			// Someone asked for this specific port (--debugger=PORT) - see
+ 			// WebServerSetRequireExactPort(). Coming up on a different one would just look like
+@@ -889,7 +889,7 @@
+ 			UpdateStatus(ServerStatus::FINISHED);
+ 			return;
+ 		}
+-		if (!http->Listen(0, "debugger-webserver")) {
++		if (!http->Listen(0, "debugger-webserver", net::DNSType::IPV4)) {
+ 			ERROR_LOG(Log::FileSystem, "Unable to listen on any port (debugger - webserver)");
+ 			UpdateStatus(ServerStatus::FINISHED);
+ 			return;
+@@ -909,11 +909,7 @@
+ 	}
+ 	serverStatusCond.notify_all();
+ 
+-	double lastRegister = time_now_d();
+ 	if (running) {
+-		StartRegisterServer(http->Port());
+-		lastRegister = time_now_d();
+-
+ 		// NOTICE rather than INFO on purpose: with --debugger=0 the port is picked for us, and this
+ 		// line is the only way a client can find out which one it got.
+ 		NOTICE_LOG(Log::HTTP, "Entering web server loop. Listening on port %d", g_Config.iRemoteISOPort);
+@@ -929,11 +925,6 @@
+ 	while (RetrieveStatus() == ServerStatus::RUNNING) {
+ 		constexpr double webServerSliceSeconds = 0.2f;
+ 		http->RunSlice(webServerSliceSeconds);
+-		double now = time_now_d();
+-		if (now > lastRegister + 540.0) {
+-			StartRegisterServer(http->Port());
+-			lastRegister = now;
+-		}
+ 	}
+ 	INFO_LOG(Log::HTTP, "Leaving web server loop.");
+ 
+--- a/UI/DebugOverlay.cpp
++++ b/UI/DebugOverlay.cpp
+@@ -530,6 +530,97 @@
+ 	ctx->RebindTexture();
+ }
+ 
++namespace {
++
++// Everything in the key HUD is drawn at 50% opacity (alpha 0x80). Colors are 0xAABBGGRR.
++constexpr uint32_t HUD_KEYCAP = 0x80302820;
++constexpr uint32_t HUD_WHITE = 0x80FFFFFF;
++constexpr uint32_t HUD_TRIANGLE = 0x8090D040;  // green
++constexpr uint32_t HUD_SQUARE = 0x80C880F0;    // pink
++constexpr uint32_t HUD_CROSS = 0x80FF9060;     // blue
++constexpr uint32_t HUD_CIRCLE = 0x805050FF;    // red
++
++void DrawHUDImage(UIContext *ctx, ImageID img, float cx, float cy, float size, uint32_t color, bool mirror = false) {
++	float w = 0.0f, h = 0.0f;
++	if (!ctx->Draw()->GetAtlas()->measureImage(img, &w, &h) || w <= 0.0f)
++		return;
++	ctx->Draw()->DrawImageRotated(img, cx, cy, size / std::max(w, h), 0.0f, color, mirror);
++}
++
++struct HUDKey {
++	const char *letter;
++	float dx, dy;      // Position in the diamond, in units of the key spacing.
++	ImageID symbol;    // PSP symbol drawn just outside the key, or invalid.
++	uint32_t symbolColor;
++};
++
++}  // namespace
++
++// Graphical keyboard guide: two clusters in the bottom corners that mirror the PSP's
++// own layout, so each keyboard key sits where the button it presses sits on a PSP.
++void DrawIndexKeyHUD(UIContext *ctx, const Bounds &bounds) {
++	FontID ubuntu24("UBUNTU24");
++	const float u = std::min(bounds.h, bounds.w * 0.5625f) * 0.045f;
++	const float keySize = u * 1.35f;
++	const float spacing = u * 1.45f;
++	const float cy = bounds.y2() - u * 3.4f;
++	const float leftX = bounds.x + u * 3.6f;
++	const float rightX = bounds.x2() - u * 3.6f;
++
++	const HUDKey leftKeys[] = {
++		{ "W", 0.0f, -1.0f, ImageID::invalid(), 0 },
++		{ "A", -1.0f, 0.0f, ImageID::invalid(), 0 },
++		{ "S", 0.0f, 1.0f, ImageID::invalid(), 0 },
++		{ "D", 1.0f, 0.0f, ImageID::invalid(), 0 },
++	};
++	const HUDKey rightKeys[] = {
++		{ "I", 0.0f, -1.0f, ImageID("I_TRIANGLE"), HUD_TRIANGLE },
++		{ "J", -1.0f, 0.0f, ImageID("I_SQUARE"), HUD_SQUARE },
++		{ "K", 0.0f, 1.0f, ImageID("I_CROSS"), HUD_CROSS },
++		{ "L", 1.0f, 0.0f, ImageID("I_CIRCLE"), HUD_CIRCLE },
++	};
++	const float shoulderY = cy - spacing * 2.35f;
++
++	// Pass 1: UI atlas images (keycaps, stick, PSP symbols, shoulder buttons).
++	ctx->Flush();
++	ctx->RebindTexture();
++	DrawHUDImage(ctx, ImageID("I_STICK_BG"), leftX, cy, spacing * 1.9f, HUD_KEYCAP);
++	DrawHUDImage(ctx, ImageID("I_STICK"), leftX, cy, u * 0.9f, HUD_WHITE);
++	for (const HUDKey &k : leftKeys)
++		DrawHUDImage(ctx, ImageID("I_ROUND"), leftX + k.dx * spacing, cy + k.dy * spacing, keySize, HUD_KEYCAP);
++	for (const HUDKey &k : rightKeys) {
++		const float x = rightX + k.dx * spacing, y = cy + k.dy * spacing;
++		DrawHUDImage(ctx, ImageID("I_ROUND"), x, y, keySize, HUD_KEYCAP);
++		// The PSP symbol sits on the outer side of its key.
++		DrawHUDImage(ctx, k.symbol, x + k.dx * keySize * 0.85f, y + k.dy * keySize * 0.85f, u * 0.75f, k.symbolColor);
++	}
++	const float shoulderW = u * 3.2f;
++	DrawHUDImage(ctx, ImageID("I_SHOULDER"), leftX, shoulderY, shoulderW, HUD_KEYCAP);
++	DrawHUDImage(ctx, ImageID("I_SHOULDER"), rightX, shoulderY, shoulderW, HUD_KEYCAP, true);
++	DrawHUDImage(ctx, ImageID("I_L"), leftX + u * 0.75f, shoulderY, u * 0.6f, HUD_WHITE);
++	DrawHUDImage(ctx, ImageID("I_R"), rightX - u * 0.75f, shoulderY, u * 0.6f, HUD_WHITE);
++	ctx->Flush();
++
++	// Pass 2: keyboard letters and the remaining keys.
++	ctx->BindFontTexture();
++	const float letterScale = u * 0.028f;
++	ctx->Draw()->SetFontScale(letterScale, letterScale);
++	for (const HUDKey &k : leftKeys)
++		ctx->Draw()->DrawText(ubuntu24, k.letter, leftX + k.dx * spacing, cy + k.dy * spacing, HUD_WHITE, ALIGN_CENTER);
++	for (const HUDKey &k : rightKeys)
++		ctx->Draw()->DrawText(ubuntu24, k.letter, rightX + k.dx * spacing, cy + k.dy * spacing, HUD_WHITE, ALIGN_CENTER);
++	ctx->Draw()->DrawText(ubuntu24, "Q", leftX - u * 0.55f, shoulderY, HUD_WHITE, ALIGN_CENTER);
++	ctx->Draw()->DrawText(ubuntu24, "E", rightX + u * 0.55f, shoulderY, HUD_WHITE, ALIGN_CENTER);
++
++	const float smallScale = u * 0.016f;
++	ctx->Draw()->SetFontScale(smallScale, smallScale);
++	ctx->Draw()->DrawText(ubuntu24, "ENTER = START    BACKSPACE = SELECT    ARROWS = D-PAD    ESC = MENU",
++		bounds.centerX(), bounds.y2() - u * 0.6f, HUD_WHITE, ALIGN_HCENTER | ALIGN_BOTTOM);
++	ctx->Draw()->SetFontScale(1.0f, 1.0f);
++	ctx->Flush();
++	ctx->RebindTexture();
++}
++
+ void DrawFPS(UIContext *ctx, const Bounds &bounds) {
+ 	FontID ubuntu24("UBUNTU24");
+ 	float vps, fps, actual_fps;
+--- a/UI/DebugOverlay.h
++++ b/UI/DebugOverlay.h
+@@ -9,3 +9,4 @@
+ void DrawDebugOverlay(UIContext *ctx, const Bounds &bounds, DebugOverlay overlay);
+ void DrawCrashDump(UIContext *ctx, const Path &gamePath);
+ void DrawFPS(UIContext *ctx, const Bounds &bounds);
++void DrawIndexKeyHUD(UIContext *ctx, const Bounds &bounds);
+--- a/UI/EmuScreen.cpp
++++ b/UI/EmuScreen.cpp
+@@ -2003,7 +2003,8 @@
+ 		return true;
+ 	}
+ 
+-	return false;
++	// The dedicated Index build always renders its translucent keyboard HUD.
++	return PSP_IsInited();
+ }
+ 
+ void EmuScreen::renderUI() {
+@@ -2021,6 +2022,7 @@
+ 	}
+ 
+ 	if (PSP_IsInited()) {
++		DrawIndexKeyHUD(ctx, GetLayoutBounds(*ctx));
+ 		if ((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::CONTROL) {
+ 			DrawControlMapperOverlay(ctx, GetLayoutBounds(*ctx), g_controlMapper);
+ 		}

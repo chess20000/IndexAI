@@ -1,0 +1,33 @@
+{
+  "train_rounds": 8,
+  "validation_rounds": 4,
+  "target_guest_ms": 800,
+  "seed": 0,
+  "epochs": 30,
+  "arms": {
+    "full": {
+      "windows": 908,
+      "onset_windows": 847,
+      "cross_entropy": 3.7237768173217773,
+      "accuracy": 0.1949339210987091,
+      "onset_cross_entropy": 3.779871702194214,
+      "onset_accuracy": 0.1959858387708664
+    },
+    "no_memory": {
+      "windows": 908,
+      "onset_windows": 847,
+      "cross_entropy": 3.709259510040283,
+      "accuracy": 0.1938326060771942,
+      "onset_cross_entropy": 3.7568037509918213,
+      "onset_accuracy": 0.2042502909898758
+    },
+    "no_current_action": {
+      "windows": 908,
+      "onset_windows": 847,
+      "cross_entropy": 3.636254072189331,
+      "accuracy": 0.2081497758626938,
+      "onset_cross_entropy": 3.686568021774292,
+      "onset_accuracy": 0.2184179425239563
+    }
+  }
+}

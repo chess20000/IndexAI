@@ -1,0 +1,182 @@
+diff --git a/Core/Debugger/WebSocket/MemorySubscriber.cpp b/Core/Debugger/WebSocket/MemorySubscriber.cpp
+index 7c7cd7f..2ec79eb 100644
+--- a/Core/Debugger/WebSocket/MemorySubscriber.cpp
++++ b/Core/Debugger/WebSocket/MemorySubscriber.cpp
+@@ -16,26 +16,32 @@
+ // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cstring>
+ #include <mutex>
+ #include "Common/Data/Encoding/Base64.h"
+ #include "Common/Data/Encoding/Utf8.h"
+ #include "Common/StringUtils.h"
+ #include "Core/Core.h"
++#include "Core/CoreTiming.h"
+ #include "Core/Debugger/WebSocket/MemorySubscriber.h"
+ #include "Core/Debugger/WebSocket/WebSocketUtils.h"
+ #include "Core/HLE/ReplaceTables.h"
++#include "Core/HW/Display.h"
+ #include "Core/MemMap.h"
+ #include "Core/MIPS/MIPSDebugInterface.h"
+ #include "Core/Reporting.h"
+ #include "Core/System.h"
+ 
++static void WebSocketMemoryReadBatch(DebuggerRequest &req);
++
+ DebuggerSubscriber *WebSocketMemoryInit(DebuggerEventHandlerMap &map) {
+ 	// No need to bind or alloc state, these are all global.
+ 	map["memory.read_u8"] = &WebSocketMemoryReadU8;
+ 	map["memory.read_u16"] = &WebSocketMemoryReadU16;
+ 	map["memory.read_u32"] = &WebSocketMemoryReadU32;
+ 	map["memory.read"] = &WebSocketMemoryRead;
++	map["memory.readBatch"] = &WebSocketMemoryReadBatch;
+ 	map["memory.readString"] = &WebSocketMemoryReadString;
+ 	map["memory.write_u8"] = &WebSocketMemoryWriteU8;
+ 	map["memory.write_u16"] = &WebSocketMemoryWriteU16;
+@@ -191,6 +197,113 @@ void WebSocketMemoryRead(DebuggerRequest &req) {
+ 	req.ws->AddFragment(false, "\"");
+ }
+ 
++struct DebuggerReadRange {
++	uint32_t address;
++	std::vector<int32_t> offsets;
++	std::vector<uint8_t> bytes;
++	bool valid = false;
++};
++
++static bool ReadBatchInteger(const JsonNode *node, int64_t min, int64_t max, int64_t *out) {
++	if (!node || node->value.getTag() != JSON_NUMBER) {
++		return false;
++	}
++	const double value = node->value.toNumber();
++	if (!(value >= min && value <= max) || std::trunc(value) != value) {
++		return false;
++	}
++	*out = (int64_t)value;
++	return true;
++}
++
++static void WebSocketMemoryReadBatch(DebuggerRequest &req) {
++	constexpr size_t MAX_RANGES = 32;
++	constexpr size_t MAX_OFFSETS = 4;
++	constexpr uint32_t MAX_BYTES = 65536;
++	const JsonNode *list = req.data.getArray("reads");
++	if (!list || !list->value.toNode()) {
++		return req.Fail("Expected a nonempty reads array");
++	}
++
++	std::vector<DebuggerReadRange> ranges;
++	uint32_t bytesRemaining = MAX_BYTES;
++	for (const JsonNode *entry : list->value) {
++		if (ranges.size() == MAX_RANGES || entry->value.getTag() != JSON_OBJECT) {
++			return req.Fail("Expected up to 32 memory read objects");
++		}
++		const json::JsonGet read(entry->value);
++		int64_t address, size;
++		if (!ReadBatchInteger(read.get("address"), 0, UINT32_MAX, &address) ||
++			!ReadBatchInteger(read.get("size"), 1, bytesRemaining, &size)) {
++			return req.Fail("Invalid address or size, total bytes must not exceed 65536");
++		}
++
++		DebuggerReadRange &range = ranges.emplace_back();
++		range.address = (uint32_t)address;
++		if (const JsonNode *offsets = read.get("offsets")) {
++			if (offsets->value.getTag() != JSON_ARRAY) {
++				return req.Fail("Expected an offsets array");
++			}
++			for (const JsonNode *element : offsets->value) {
++				int64_t offset;
++				if (range.offsets.size() == MAX_OFFSETS || !ReadBatchInteger(element, INT32_MIN, INT32_MAX, &offset)) {
++					return req.Fail("Expected up to four signed 32-bit offsets per read");
++				}
++				range.offsets.push_back((int32_t)offset);
++			}
++		}
++		range.bytes.resize((size_t)size);
++		bytesRemaining -= (uint32_t)size;
++	}
++
++	bool active = false;
++	uint64_t guestUs = 0;
++	uint32_t vcount = 0;
++	Core_RunOnCPUThread([&] {
++		active = currentDebugMIPS->isAlive() && Memory::IsActive();
++		if (!active) {
++			return;
++		}
++		guestUs = CoreTiming::PeekGlobalTimeUs();
++		vcount = (uint32_t)__DisplayGetVCount();
++		for (DebuggerReadRange &range : ranges) {
++			int64_t address = range.address;
++			for (int32_t offset : range.offsets) {
++				if (!Memory::IsValid4AlignedRange((uint32_t)address, 4)) {
++					address = -1;
++					break;
++				}
++				const uint32_t pointer = Memory::ReadUnchecked_U32((uint32_t)address);
++				address = (int64_t)pointer + offset;
++				if (pointer == 0 || address < 0 || address > UINT32_MAX) {
++					address = -1;
++					break;
++				}
++			}
++			if (address >= 0 && Memory::IsValidRange((uint32_t)address, (uint32_t)range.bytes.size())) {
++				memcpy(range.bytes.data(), Memory::GetPointerUnchecked((uint32_t)address), range.bytes.size());
++				range.valid = true;
++			}
++		}
++	});
++	if (!active) {
++		return req.Fail("CPU not started");
++	}
++
++	JsonWriter &json = req.Respond();
++	json.writeFloat("us", (double)guestUs);
++	json.writeUint("vcount", vcount);
++	json.pushArray("base64");
++	for (const DebuggerReadRange &range : ranges) {
++		if (range.valid) {
++			json.writeString(Base64Encode(range.bytes.data(), range.bytes.size()));
++		} else {
++			json.writeNull();
++		}
++	}
++	json.pop();
++}
++
+ // Read a NUL terminated string from memory (memory.readString)
+ //
+ // Parameters:
+diff --git a/docs/WebSocketDebugger.md b/docs/WebSocketDebugger.md
+index 6f9f9ca..a933651 100644
+--- a/docs/WebSocketDebugger.md
++++ b/docs/WebSocketDebugger.md
+@@ -275,7 +275,7 @@ file - this is just an index.
+ | CPU core | `cpu.stepping`, `cpu.resume`, `cpu.status` (reports `ticks` plus `us`, emulated microseconds, and `clockHz` - use `us` to line up with wall-clock timings, since games change the clock frequency and the ticks-per-second ratio isn't fixed), `cpu.getAllRegs`, `cpu.getReg`, `cpu.setReg`, `cpu.evaluate` | `CPUCoreSubscriber.cpp` |
+ | Stepping | `cpu.stepInto`, `cpu.stepOver`, `cpu.stepOut`, `cpu.runUntil`, `cpu.runUntilTime` (run until a point in emulated time - `us` absolute or `relativeUs` from now - and break there; this is how to get a scripted repro reproducibly "N seconds into the game" instead of polling `cpu.status` in a loop), `cpu.nextHLE` | `SteppingSubscriber.cpp` |
+ | Breakpoints | `cpu.breakpoint.add/update/remove/list`, `memory.breakpoint.add/update/remove/list`, `cpu.regBreakpoint.add/update/remove/list` (break when a register is written to, by any instruction anywhere - currently GPRs only; interpreter-only, no effect under a JIT backend) | `BreakpointSubscriber.cpp` |
+-| Memory read/write | `memory.read_u8/u16/u32`, `memory.read`, `memory.readString`, `memory.write_u8/u16/u32`, `memory.write`. The numeric ones report the result as both `value` and `uintValue` - the latter is what `cpu.getReg`/`cpu.getAllRegs` call it, so a client can read either without caring which event answered | `MemorySubscriber.cpp` |
++| Memory read/write | `memory.read_u8/u16/u32`, `memory.read`, `memory.readBatch`, `memory.readString`, `memory.write_u8/u16/u32`, `memory.write`. The numeric ones report the result as both `value` and `uintValue` - the latter is what `cpu.getReg`/`cpu.getAllRegs` call it, so a client can read either without caring which event answered | `MemorySubscriber.cpp` |
+ | Memory search | `memory.search` - scan a range for a `u8`/`u16`/`u32`/`float` value or a `bytes` pattern (with an optional wildcard mask), for narrowing down where an unknown value lives (Cheat Engine style) | `MemorySubscriber.cpp` |
+ | Memory info/annotations | `memory.mapping`, `memory.info.config/set/list/search` | `MemoryInfoSubscriber.cpp` |
+ | Disassembly | `memory.base`, `memory.disasm` (add `compact=true` for plain-text lines instead of full per-field objects), `memory.searchDisasm` (add `findAll=true` for every match instead of just the first - e.g. "every caller of this address"), `memory.assemble` | `DisasmSubscriber.cpp` |
+@@ -291,6 +291,17 @@ file - this is just an index.
+ | Client config | `broadcast.config.get/set`, `client.config.get/set` | `ClientConfigSubscriber.cpp` |
+ | Log channels | `log.channels.list`, `log.channel.set` - query/change a log channel's level (string: `notice`/`error`/`warning`/`info`/`debug`/`verbose`) and/or enabled state; the `log` event itself (the passive message stream, unaffected by this) keeps its existing numeric `level`, see `LogBroadcaster.cpp` | `LogConfigSubscriber.cpp` |
+ 
++`memory.readBatch` accepts a `reads` array of 1 to 32 objects with unsigned
++32-bit `address` and positive `size`. An optional `offsets` array specifies up
++to four signed 32-bit offsets. For each offset, read a little-endian 32-bit
++pointer at the current aligned address, then add the offset to obtain the
++next address. The requested sizes may total at most 65536 bytes.
++
++The reply includes guest microseconds (`us`), the guest VBlank count
++(`vcount`), and an ordered `base64` array of the copied ranges. An unavailable
++guest address or pointer gives a null entry. All reads and both timestamps are
++captured together on the emulated CPU thread.
++
+ ## Enabling it
+ 
+ - **UI**: Settings > Tools > Developer Tools > "Allow remote debugger"

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+*.pt
+*.ppst
+*.iso
+*.cso
+runs/
+private/
+weights/
+cvn/

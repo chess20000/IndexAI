@@ -1,0 +1,7 @@
+torch>=2.7,<3
+numpy>=1.26,<3
+opencv-python-headless>=4.8,<6
+websocket-client>=1.7,<2
+pillow>=10,<14
+psutil>=5.9,<9
+zstandard>=0.22,<1
